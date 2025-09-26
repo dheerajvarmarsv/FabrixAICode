@@ -1,0 +1,272 @@
+name: Build Desktop Apps
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            container: vscodium/vscodium-linux-build-agent:focal-devtoolset-x64
+          - arch: arm64
+            container: vscodium/vscodium-linux-build-agent:focal-devtoolset-arm64
+    container:
+      image: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install prerequisites (Node 20, unzip, jq, git)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          apt-get update
+          apt-get install -y ca-certificates curl gnupg unzip jq git
+          curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+          apt-get install -y nodejs
+          corepack enable pnpm
+
+      - name: Install Rust
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl https://sh.rustup.rs -sSf | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          "$HOME/.cargo/bin/rustup" default stable
+
+      - name: Package Linux (deb/rpm/tar.gz/AppImage)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ./scripts/package_linux_app.sh --arch ${{ matrix.arch }}
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/linux/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ x64, arm64 ]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          check-latest: true
+
+      - name: Install Windows build tools
+        shell: powershell
+        run: |
+          choco install -y innosetup 7zip rustup.install
+          refreshenv
+          rustup default stable
+
+      - name: Enable pnpm via corepack
+        shell: bash
+        run: corepack enable pnpm
+
+      - name: Package Windows installers
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ./scripts/package_windows_app.sh --arch ${{ matrix.arch }}
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            dist/windows/*${{ matrix.arch }}*.exe
+          if-no-files-found: error
+
+  macos-arm64:
+    name: macOS (ARM64)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          check-latest: true
+
+      - name: Install tooling
+        run: |
+          set -euxo pipefail
+          brew install jq
+          rustup-init -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          "$HOME/.cargo/bin/rustup" default stable
+          corepack enable pnpm
+
+      - name: Build and bundle app (no launch)
+        run: ./scripts/run_vscodium_with_roocode.sh --no-launch
+
+      - name: Package DMG
+        run: ./scripts/package_macos_app.sh --skip-bundle
+
+      - name: Upload macOS ARM64 DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-dmg
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+
+      - name: Archive .app for universal step
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent vscodium/VSCode-darwin-arm64/FabrixAICode.app macos-app-arm64.zip
+        shell: bash
+
+      - name: Upload .app bundle (arm64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-arm64
+          path: macos-app-arm64.zip
+
+  macos-x64:
+    name: macOS (x64)
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          check-latest: true
+
+      - name: Install tooling
+        run: |
+          set -euxo pipefail
+          brew install jq
+          rustup-init -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          "$HOME/.cargo/bin/rustup" default stable
+          corepack enable pnpm
+
+      - name: Build and bundle app (no launch)
+        run: ./scripts/run_vscodium_with_roocode.sh --no-launch
+
+      - name: Package DMG
+        run: ./scripts/package_macos_app.sh --skip-bundle
+
+      - name: Upload macOS x64 DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-x64-dmg
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+
+      - name: Archive .app for universal step
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent vscodium/VSCode-darwin-x64/FabrixAICode.app macos-app-x64.zip
+        shell: bash
+
+      - name: Upload .app bundle (x64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app-x64
+          path: macos-app-x64.zip
+
+  macos-universal:
+    name: macOS (Universal)
+    needs: [ macos-arm64, macos-x64 ]
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          check-latest: true
+
+      - name: Download arm64 app
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-app-arm64
+          path: .
+
+      - name: Download x64 app
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-app-x64
+          path: .
+
+      - name: Unpack app bundles
+        run: |
+          mkdir -p vscodium/VSCode-darwin-arm64 vscodium/VSCode-darwin-x64
+          ditto -x -k macos-app-arm64.zip vscodium/VSCode-darwin-arm64
+          ditto -x -k macos-app-x64.zip vscodium/VSCode-darwin-x64
+
+      - name: Create universal .app
+        env:
+          VSCODE_ARCH: universal
+        run: |
+          node vscodium/vscode/build/darwin/create-universal-app.js "$(pwd)/vscodium"
+
+      - name: Package universal DMG
+        env:
+          APP_PATH: vscodium/VSCode-darwin-universal/FabrixAICode.app
+        run: ./scripts/package_macos_app.sh --skip-bundle --universal
+
+      - name: Upload macOS Universal DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal-dmg
+          path: dist/macos/*universal*.dmg
+          if-no-files-found: error
+
+  release:
+    name: Release (tagged builds)
+    needs: [ linux, windows, macos-arm64, macos-x64, macos-universal ]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/**/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
