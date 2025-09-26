@@ -1,11 +1,18 @@
-# Build artifacts and output directories  
+# Build output directories (large files)
 dist/
 vscodium/VSCode-*/
+vscodium/vscode-reh-*/
 vscodium/assets/
-vscodium/build/
-vscodium/out/
 vscodium/.build/
-vscodium/remote/
+
+# Very large build artifacts only
+*.dmg
+*.deb
+*.rpm
+*.exe
+*.AppImage
+*.tar.gz
+*.zip
 
 # Node.js dependencies
 node_modules/
@@ -34,15 +41,6 @@ Thumbs.db
 *.tmp
 *.temp
 *.log
-
-# Package files
-*.vsix
-*.dmg
-*.deb
-*.rpm
-*.exe
-*.AppImage
-*.tar.gz
 
 # Environment files
 .env
