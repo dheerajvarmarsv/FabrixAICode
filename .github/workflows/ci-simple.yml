@@ -1,0 +1,183 @@
+name: Build Desktop Apps (Simplified)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  package-with-extension:
+    name: Package ${{ matrix.os }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            arch: x64
+            runner: ubuntu-latest
+            vscodium_asset: VSCodium-linux-x64-*.tar.gz
+          - os: linux
+            arch: arm64
+            runner: ubuntu-latest
+            vscodium_asset: VSCodium-linux-arm64-*.tar.gz
+          - os: windows
+            arch: x64
+            runner: windows-latest
+            vscodium_asset: VSCodium-win32-x64-*.zip
+          - os: windows
+            arch: arm64
+            runner: windows-latest
+            vscodium_asset: VSCodium-win32-arm64-*.zip
+          - os: macos
+            arch: arm64
+            runner: macos-14
+            vscodium_asset: VSCodium-darwin-arm64-*.zip
+          - os: macos
+            arch: x64
+            runner: macos-13
+            vscodium_asset: VSCodium-darwin-x64-*.zip
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          check-latest: true
+
+      - name: Enable pnpm
+        run: corepack enable pnpm
+
+      - name: Download latest VSCodium release
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Get latest VSCodium release
+          LATEST_RELEASE=$(curl -s https://api.github.com/repos/VSCodium/vscodium/releases/latest | jq -r '.tag_name')
+          echo "Latest VSCodium release: $LATEST_RELEASE"
+          
+          # Download the appropriate asset
+          ASSET_PATTERN="${{ matrix.vscodium_asset }}"
+          ASSET_NAME=$(curl -s https://api.github.com/repos/VSCodium/vscodium/releases/latest | \
+            jq -r '.assets[] | select(.name | test("'${ASSET_PATTERN/\*/.*}'")) | .name' | head -1)
+          
+          if [ -z "$ASSET_NAME" ]; then
+            echo "Could not find asset matching pattern: $ASSET_PATTERN"
+            exit 1
+          fi
+          
+          echo "Downloading: $ASSET_NAME"
+          curl -L -o "vscodium-base.archive" \
+            "https://github.com/VSCodium/vscodium/releases/download/$LATEST_RELEASE/$ASSET_NAME"
+          
+          # Extract the archive
+          mkdir -p vscodium-extracted
+          if [[ "$ASSET_NAME" == *.tar.gz ]]; then
+            tar -xzf vscodium-base.archive -C vscodium-extracted --strip-components=1
+          elif [[ "$ASSET_NAME" == *.zip ]]; then
+            unzip -q vscodium-base.archive -d vscodium-extracted
+            # Handle nested directory structure in zip files
+            if [ -d "vscodium-extracted/VSCodium"* ]; then
+              mv vscodium-extracted/VSCodium*/* vscodium-extracted/ 2>/dev/null || true
+              rmdir vscodium-extracted/VSCodium* 2>/dev/null || true
+            fi
+          fi
+
+      - name: Build and bundle RooCode extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          cd roo-code
+          pnpm install --frozen-lockfile
+          pnpm vsix
+          
+          # Find the generated VSIX
+          VSIX_PATH=""
+          if ls bin/roo-cline-*.vsix >/dev/null 2>&1; then
+            VSIX_PATH=$(ls -1t bin/roo-cline-*.vsix | head -n1)
+          elif ls roo-cline-*.vsix >/dev/null 2>&1; then
+            VSIX_PATH=$(ls -1t roo-cline-*.vsix | head -n1)
+          fi
+          
+          if [ -z "$VSIX_PATH" ]; then
+            echo "Failed to locate generated RooCode VSIX"
+            exit 1
+          fi
+          
+          echo "Found VSIX: $VSIX_PATH"
+          
+          # Extract VSIX
+          cd ..
+          unzip -q "roo-code/$VSIX_PATH" -d vsix-temp
+          
+          # Install extension into VSCodium
+          mkdir -p vscodium-extracted/resources/app/extensions/roo-cline
+          cp -r vsix-temp/extension/* vscodium-extracted/resources/app/extensions/roo-cline/
+          
+          echo "RooCode extension bundled successfully"
+
+      - name: Create redistributable package (Linux)
+        if: matrix.os == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Create output directory
+          mkdir -p dist/linux
+          
+          # Create tar.gz
+          cd vscodium-extracted
+          tar -czf "../dist/linux/FabrixAICode-linux-${{ matrix.arch }}-$(date +%Y%m%d).tar.gz" .
+          
+          echo "Linux package created successfully"
+
+      - name: Create redistributable package (Windows)
+        if: matrix.os == 'windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Create output directory
+          mkdir -p dist/windows
+          
+          # Create zip
+          cd vscodium-extracted
+          7z a -tzip "../dist/windows/FabrixAICode-win32-${{ matrix.arch }}-$(date +%Y%m%d).zip" .
+          
+          echo "Windows package created successfully"
+
+      - name: Create redistributable package (macOS)
+        if: matrix.os == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          # Create output directory
+          mkdir -p dist/macos
+          
+          # Rename the app
+          if [ -d "vscodium-extracted/VSCodium.app" ]; then
+            mv "vscodium-extracted/VSCodium.app" "vscodium-extracted/FabrixAICode.app"
+          fi
+          
+          # Create DMG
+          hdiutil create -volname "FabrixAICode" -srcfolder vscodium-extracted -ov -format UDZO "dist/macos/FabrixAICode-darwin-${{ matrix.arch }}-$(date +%Y%m%d).dmg"
+          
+          echo "macOS package created successfully"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            dist/**/*
+          if-no-files-found: error

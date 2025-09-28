@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Block pushes if any tracked file exceeds 100MB (GitHub limit)
+set -euo pipefail
+
+LIMIT=$((100*1024*1024))
+big_files=$(git ls-files -z | xargs -0 -I{} bash -c 'if [ -f "$1" ]; then s=$(stat -f %z "$1" 2>/dev/null || stat -c %s "$1" 2>/dev/null || echo 0); if [ "$s" -gt '"$LIMIT"' ]; then echo "$1 ($s bytes)"; fi; fi' -- {})
+
+if [[ -n "$big_files" ]]; then
+  echo "Push aborted: These tracked files exceed 100MB (GitHub limit):" >&2
+  echo "$big_files" | sed 's/^/  - /' >&2
+  echo "Remove them from the index with: git rm --cached <path>" >&2
+  echo "Or add patterns to .gitignore then re-stage." >&2
+  exit 1
+fi
+
+exit 0
+

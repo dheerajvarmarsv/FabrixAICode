@@ -4,6 +4,8 @@ vscodium/VSCode-*/
 vscodium/vscode-reh-*/
 vscodium/assets/
 vscodium/.build/
+vscodium/vscode/
+vscodium/vscode.bak/
 
 # Very large build artifacts only
 *.dmg
