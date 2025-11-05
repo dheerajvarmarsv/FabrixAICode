@@ -74,6 +74,16 @@ esac
 
 echo "Building VSCodium for win32-${VSC_ARCH} (this may take a while)..."
 pushd "$VSCODIUM_DIR" >/dev/null
+# Ensure VSCodium repo scripts exist (handle submodule not initialized scenario)
+if [[ ! -x ./dev/build.sh ]]; then
+  echo "VSCodium build scripts not found; fetching repo..."
+  if [[ -x ./get_repo.sh ]]; then
+    . ./get_repo.sh
+  else
+    echo "ERROR: vscodium/get_repo.sh missing; ensure submodules are checked out." >&2
+    exit 1
+  fi
+fi
 ./dev/build.sh
 popd >/dev/null
 
