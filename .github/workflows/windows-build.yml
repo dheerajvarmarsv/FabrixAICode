@@ -26,7 +26,7 @@ jobs:
       - name: Set up Node.js 20 (for extension tooling)
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '20.19.2'
 
       - name: Enable corepack and pnpm
         run: |
@@ -34,11 +34,22 @@ jobs:
           pnpm -v || true
 
       - name: Ensure VS Code source (vscodium/get_repo.sh)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VSCODE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           cd vscodium
           if [ ! -x dev/build.sh ] || [ ! -d vscode ]; then
             echo "Fetching VS Code source..."
-            bash ./get_repo.sh
+            # Try official script with token; fall back to shallow clone if rate limited
+            ( bash ./get_repo.sh ) || {
+              echo "get_repo.sh failed (likely rate limit). Falling back to shallow clone..."
+              if [ ! -d vscode ]; then
+                git clone --depth 1 https://github.com/microsoft/vscode vscode
+              fi
+            }
           fi
 
       - name: Install VS Code dev dependencies (gulp via yarn classic)
