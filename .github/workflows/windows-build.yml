@@ -1,0 +1,45 @@
+name: Build Windows Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'roo-code/**'
+      - 'scripts/**'
+      - 'icons/**'
+      - '.github/workflows/windows-build.yml'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 (for extension tooling)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Enable corepack and pnpm
+        run: |
+          corepack enable pnpm || true
+          pnpm -v || true
+
+      - name: Package Windows app (x64)
+        run: |
+          chmod +x scripts/package_windows_app.sh
+          scripts/package_windows_app.sh --arch x64
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            dist/windows/*.exe
+          if-no-files-found: warn
+

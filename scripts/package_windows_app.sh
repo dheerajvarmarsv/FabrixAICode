@@ -117,6 +117,17 @@ if [[ "$SKIP_BUNDLE" != "true" ]]; then
   mkdir -p "$BUILD_DIR/resources/app/extensions"
   mv "$TMP_DIR/extension" "$EXT_DIR"
   echo "Bundled RooCode into: $EXT_DIR"
+
+  # Inject fabcoder icon assets to guarantee branding at runtime
+  if [[ -f "$ROOT_DIR/icons/fabcoder.png" ]]; then
+    mkdir -p "$EXT_DIR/assets/icons" "$EXT_DIR/assets/images"
+    cp -f "$ROOT_DIR/icons/fabcoder.png" "$EXT_DIR/assets/icons/icon.png" || true
+    cp -f "$ROOT_DIR/icons/fabcoder.png" "$EXT_DIR/assets/images/fabcoder.png" || true
+    # Patch package.json icon reference if needed
+    if [[ -f "$EXT_DIR/package.json" ]]; then
+      sed -i 's#"icon"[[:space:]]*:[[:space:]]*"assets/icons/[^"]\+"#"icon": "assets/icons/icon.png"#' "$EXT_DIR/package.json" || true
+    fi
+  fi
 fi
 
 # Package installers without rebuilding
