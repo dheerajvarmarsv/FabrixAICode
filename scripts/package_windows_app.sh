@@ -84,6 +84,17 @@ if [[ ! -x ./dev/build.sh ]]; then
     exit 1
   fi
 fi
+# Ensure VS Code dev dependencies (gulp, etc.) are installed
+if [[ ! -f ./vscode/node_modules/gulp/bin/gulp.js ]]; then
+  echo "Installing VS Code dev dependencies (yarn classic)..."
+  pushd ./vscode >/dev/null
+  corepack enable || true
+  yarn set version classic || true
+  yarn --version || true
+  yarn install --frozen-lockfile || yarn install
+  popd >/dev/null
+fi
+
 ./dev/build.sh
 popd >/dev/null
 
