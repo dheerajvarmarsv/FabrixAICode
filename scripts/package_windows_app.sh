@@ -74,9 +74,9 @@ esac
 
 echo "Building VSCodium for win32-${VSC_ARCH} (this may take a while)..."
 pushd "$VSCODIUM_DIR" >/dev/null
-# Ensure VSCodium helper scripts and VS Code source
-if [[ ! -x ./dev/build.sh || ! -d ./vscode ]]; then
-  echo "Fetching VS Code source via get_repo.sh..."
+# Ensure VSCodium repo scripts exist (handle submodule not initialized scenario)
+if [[ ! -x ./dev/build.sh ]]; then
+  echo "VSCodium build scripts not found; fetching repo..."
   if [[ -x ./get_repo.sh ]]; then
     . ./get_repo.sh
   else
@@ -84,15 +84,6 @@ if [[ ! -x ./dev/build.sh || ! -d ./vscode ]]; then
     exit 1
   fi
 fi
-# Always install VS Code dev dependencies (gulp, etc.) to avoid packaging misses
-echo "Installing VS Code dev dependencies (yarn classic)..."
-corepack enable || true
-pushd ./vscode >/dev/null
-yarn set version classic || true
-yarn --version || true
-yarn install --frozen-lockfile || yarn install
-popd >/dev/null
-
 ./dev/build.sh
 popd >/dev/null
 

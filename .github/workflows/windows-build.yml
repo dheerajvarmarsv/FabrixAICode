@@ -23,10 +23,10 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Set up Node.js 20.19.2 (for extension tooling)
+      - name: Set up Node.js 20 (for extension tooling)
         uses: actions/setup-node@v4
         with:
-          node-version: '20.19.2'
+          node-version: '20'
 
       - name: Enable corepack and pnpm
         run: |
@@ -41,7 +41,7 @@ jobs:
             bash ./get_repo.sh
           fi
 
-      - name: Install VS Code dev dependencies (yarn classic)
+      - name: Install VS Code dev dependencies (gulp via yarn classic)
         run: |
           corepack enable || true
           cd vscodium/vscode
