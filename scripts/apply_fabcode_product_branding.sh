@@ -14,6 +14,14 @@ if [[ ! -f "$PRODUCT_JSON" ]]; then
   exit 1
 fi
 
+# Convert path to Windows format for Node.js on Windows (use forward slashes)
+if command -v cygpath >/dev/null 2>&1; then
+  PRODUCT_JSON_FOR_NODE="$(cygpath -w "$PRODUCT_JSON" | sed 's|\\|/|g')"
+else
+  # Fallback: convert /c/path to C:/path
+  PRODUCT_JSON_FOR_NODE="$(echo "$PRODUCT_JSON" | sed -e 's|^/\([a-z]\)/|\U\1:/|')"
+fi
+
 echo "========================================="
 echo "Applying FabCode Product Branding"
 echo "========================================="
@@ -27,7 +35,7 @@ fi
 # Use node to update the product.json with proper JSON handling
 node -e "
 const fs = require('fs');
-const path = '$PRODUCT_JSON';
+const path = '$PRODUCT_JSON_FOR_NODE';
 const product = JSON.parse(fs.readFileSync(path, 'utf8'));
 
 // FabCode branding
