@@ -64,6 +64,10 @@ else
 fi
 
 if [[ "$SKIP_BUNDLE" != "true" ]]; then
+  echo "Updating macOS icon assets..."
+  "$ROOT_DIR/scripts/update_app_icons_macos.sh"
+  echo "Applying Fabaio branding to extension..."
+  "$ROOT_DIR/scripts/brand_fabaio_extension.sh"
   echo "Bundling extension into app (no launch)..."
   "$ROOT_DIR/scripts/run_vscodium_with_roocode.sh" --no-launch
 fi
@@ -76,6 +80,8 @@ fi
 # Detect app path (prefer custom name if present)
 if [[ -n "${APP_PATH:-}" && -d "$APP_PATH" ]]; then
   : # Respect provided APP_PATH
+elif [[ -d "$BUILD_DIR/FabCode.app" ]]; then
+  APP_PATH="$BUILD_DIR/FabCode.app"
 elif [[ -d "$BUILD_DIR/FabrixAICode.app" ]]; then
   APP_PATH="$BUILD_DIR/FabrixAICode.app"
 elif [[ -d "$BUILD_DIR/VSCodium.app" ]]; then
@@ -88,6 +94,11 @@ fi
 APP_DIRNAME="$(basename "$APP_PATH")"
 APP_NAME="${APP_DIRNAME%.app}"
 APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Contents/Info.plist" 2>/dev/null || echo "0.0.0")"
+
+# Ensure app bundle includes branded product metadata
+if [[ -f "$ROOT_DIR/vscodium/vscode/product.json" ]]; then
+  cp -f "$ROOT_DIR/vscodium/vscode/product.json" "$APP_PATH/Contents/Resources/app/product.json"
+fi
 
 echo "App: $APP_NAME ($APP_VERSION) at $APP_PATH"
 

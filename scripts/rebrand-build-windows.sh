@@ -76,6 +76,10 @@ echo "Release: $RELEASE_VERSION"
 echo "OS: $OS_NAME"
 echo "========================================="
 
+# Apply Fabaio branding to the extension before building
+echo "Applying Fabaio branding to extension..."
+"$ROOT_DIR/scripts/brand_fabaio_extension.sh"
+
 cd vscodium
 
 # Ensure Microsoft VS Code source exists (get_repo.sh fetches/updates it)
@@ -83,6 +87,10 @@ if [[ ! -d vscode/.git ]]; then
   echo "Fetching VS Code source..."
   . ./get_repo.sh
 fi
+
+# Apply FabCode product branding to VS Code source
+echo "Applying FabCode product branding..."
+"$ROOT_DIR/scripts/apply_fabcode_product_branding.sh"
 
 echo "Building Windows ${VSCODE_ARCH}..."
 . ./build.sh
@@ -104,4 +112,3 @@ else
   echo "ERROR: Build output directory not found: $BUILD_DIR" >&2
   exit 1
 fi
-

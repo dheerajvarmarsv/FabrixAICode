@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SVG_SRC="$ROOT_DIR/icons/fabrixaicode.svg"
-PNG_SRC="$ROOT_DIR/icons/fabrixai.png"
+SVG_SRC="$ROOT_DIR/icons/fabcoder.svg"
+PNG_SRC="$ROOT_DIR/icons/fabcoder.png"
 
 if [[ ! -f "$SVG_SRC" ]]; then
   echo "SVG source not found: $SVG_SRC" >&2
@@ -32,7 +32,7 @@ fi
 
 # Build a high-quality master PNG (1024x1024) from the SVG using QuickLook if available,
 # falling back to ImageMagick only if necessary (IM can misrender some filtered SVGs).
-MASTER_PNG="/tmp/fabrixaicode_master_1024.png"
+MASTER_PNG="/tmp/fabcoder_master_1024.png"
 if [[ "$QLMANAGE" -eq 1 ]]; then
   qlmanage -t -s 1024 -o /tmp "$SVG_SRC" >/dev/null 2>&1 || true
   if [[ -f "/tmp/$(basename "$SVG_SRC").png" ]]; then
@@ -52,8 +52,8 @@ fi
 LINUX_DIR="$ROOT_DIR/vscodium/src/stable/resources/linux"
 mkdir -p "$LINUX_DIR"
 echo "Generating Linux code.png (512x512) -> $LINUX_DIR/code.png"
-cp -f "$PNG_SRC" /tmp/fabrixai_512.png
-sips -Z 512 /tmp/fabrixai_512.png --out "$LINUX_DIR/code.png" >/dev/null
+cp -f "$PNG_SRC" /tmp/fabcoder_512.png
+sips -Z 512 /tmp/fabcoder_512.png --out "$LINUX_DIR/code.png" >/dev/null
 
 # Windows target (multi-size .ico)
 WIN_DIR="$ROOT_DIR/vscodium/src/stable/resources/win32"
@@ -73,9 +73,9 @@ done
 magick "${inputs[@]}" -colors 256 "$WIN_DIR/code.ico"
 
 # macOS app bundle icon replacement (only if app exists). Keep filename the same for stability.
-APP_ICNS="$ROOT_DIR/vscodium/VSCode-darwin-arm64/FabrixAICode.app/Contents/Resources/VSCodium.icns"
+APP_ICNS="$ROOT_DIR/vscodium/VSCode-darwin-arm64/FabCode.app/Contents/Resources/VSCodium.icns"
 if [[ -f "$APP_ICNS" ]]; then
-  ICONSET_DIR="$(mktemp -d)/FabrixAICode.iconset"
+  ICONSET_DIR="$(mktemp -d)/FabCode.iconset"
   mkdir -p "$ICONSET_DIR"
   for sz in 16 32 128 256 512; do
     base="$ICONSET_DIR/icon_${sz}x${sz}.png"

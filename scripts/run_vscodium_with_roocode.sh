@@ -94,9 +94,14 @@ fi
 
 require_dir "$BUILD_DIR"
 
+echo "Applying Fabaio branding to extension before bundling..."
+"$ROOT_DIR/scripts/brand_fabaio_extension.sh"
+
 if [[ "$OS_NAME" == "Darwin" ]]; then
   # Prefer rebranded app name if present
-  if [[ -d "$BUILD_DIR/FabrixAICode.app" ]]; then
+  if [[ -d "$BUILD_DIR/FabCode.app" ]]; then
+    APP_PATH="$BUILD_DIR/FabCode.app"
+  elif [[ -d "$BUILD_DIR/FabrixAICode.app" ]]; then
     APP_PATH="$BUILD_DIR/FabrixAICode.app"
   else
     APP_PATH="$BUILD_DIR/VSCodium.app"
@@ -139,7 +144,7 @@ if [[ ! -d "$TMP_DIR/extension" ]]; then
   exit 1
 fi
 
-TARGET_DIR="$EXTENSIONS_DIR/roo-cline"
+TARGET_DIR="$EXTENSIONS_DIR/fabaio"
 rm -rf "$TARGET_DIR"
 mkdir -p "$EXTENSIONS_DIR"
 mv "$TMP_DIR/extension" "$TARGET_DIR"

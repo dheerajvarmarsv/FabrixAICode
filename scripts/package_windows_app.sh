@@ -149,6 +149,10 @@ echo "========================================="
 
 # Bundle Fabaio (RooCode) VSIX into the built resources
 if [[ "$SKIP_BUNDLE" != "true" ]]; then
+  # Apply Fabaio branding to extension
+  echo "Applying Fabaio branding to extension..."
+  "$ROOT_DIR/scripts/brand_fabaio_extension.sh"
+  
   if ! command -v pnpm >/dev/null 2>&1; then
     if command -v corepack >/dev/null 2>&1; then
       echo "Enabling pnpm via corepack..."
@@ -159,7 +163,7 @@ if [[ "$SKIP_BUNDLE" != "true" ]]; then
     fi
   fi
 
-  echo "Packaging RooCode VSIX..."
+  echo "Packaging Fabaio VSIX..."
   pushd "$ROO_DIR" >/dev/null
   pnpm install --frozen-lockfile
   pnpm vsix
@@ -191,11 +195,32 @@ if [[ "$SKIP_BUNDLE" != "true" ]]; then
     cp -f "$ROOT_DIR/icons/fabcoder.png" "$EXT_DIR/assets/icons/icon.png" || true
     cp -f "$ROOT_DIR/icons/fabcoder.png" "$EXT_DIR/assets/images/fabcoder.png" || true
     echo "✓ Injected fabcoder.png into extension assets"
-    
+
     # Patch package.json icon reference if needed
     if [[ -f "$EXT_DIR/package.json" ]]; then
       sed -i 's#"icon"[[:space:]]*:[[:space:]]*"assets/icons/[^"]\+"#"icon": "assets/icons/icon.png"#' "$EXT_DIR/package.json" || true
     fi
+  fi
+
+  # Update core app resources with FabCode icons
+  BUILD_RESOURCES_DIR="$BUILD_DIR/resources/app/resources"
+  if [[ -d "$BUILD_RESOURCES_DIR" ]]; then
+    mkdir -p "$BUILD_RESOURCES_DIR/win32" "$BUILD_RESOURCES_DIR/linux"
+    if [[ -f "$ROOT_DIR/icons/fabcoder.png" ]]; then
+      cp -f "$ROOT_DIR/icons/fabcoder.png" "$BUILD_RESOURCES_DIR/win32/code.png" || true
+      cp -f "$ROOT_DIR/icons/fabcoder.png" "$BUILD_RESOURCES_DIR/linux/code.png" || true
+    fi
+    if [[ -f "$ROOT_DIR/icons/fabcoder.svg" ]]; then
+      cp -f "$ROOT_DIR/icons/fabcoder.svg" "$BUILD_RESOURCES_DIR/code-icon.svg" || true
+    fi
+    if [[ -f "$ROOT_DIR/vscodium/src/stable/resources/win32/code.ico" ]]; then
+      cp -f "$ROOT_DIR/vscodium/src/stable/resources/win32/code.ico" "$BUILD_RESOURCES_DIR/win32/code.ico" || true
+    fi
+  fi
+
+  # Ensure rebranded product metadata ships with the build
+  if [[ -f "$ROOT_DIR/vscodium/vscode/product.json" ]]; then
+    cp -f "$ROOT_DIR/vscodium/vscode/product.json" "$BUILD_DIR/resources/app/product.json"
   fi
   
   echo "✓ Extension bundling complete"

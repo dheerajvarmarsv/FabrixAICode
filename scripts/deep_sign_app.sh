@@ -1,19 +1,21 @@
 #!/bin/bash
 
-# Deep Sign FabrixAICode App Script
+# Deep Sign FabCode App Script
 # Extracts app from DMG, signs all components, repackages, and notarizes
 
 set -e
 
 # Configuration
-SOURCE_DMG="dist/macos/FabrixAICode.dmg"
-TEMP_DIR="/tmp/fabrixai-signing"
-APP_NAME="FabrixAICode.app"
+# Prefer latest versioned DMG under dist/macos, fall back to FabCode.dmg
+LATEST_DMG=$(ls -1t dist/macos/FabCode-*.dmg 2>/dev/null | head -n1 || true)
+SOURCE_DMG="${LATEST_DMG:-dist/macos/FabCode.dmg}"
+TEMP_DIR="/tmp/fabcode-signing"
+APP_NAME="FabCode.app"
 IDENTITY="Developer ID Application: Sai Venkatapathi Dheeraj Varma Rudraraju (DF8C8783C2)"
 APPLE_ID="dhesha.developments@gmail.com"
 TEAM_ID="DF8C8783C2"
 APP_SPECIFIC_PASSWORD="ihfq-mgyv-gslk-zfcf"
-OUTPUT_DMG="FabrixAICode-Signed.dmg"
+OUTPUT_DMG="FabCode-Signed.dmg"
 
 # Colors
 GREEN='\033[0;32m'
@@ -21,7 +23,7 @@ YELLOW='\033[0;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-echo -e "${GREEN}=== Deep Signing FabrixAICode App ===${NC}"
+echo -e "${GREEN}=== Deep Signing FabCode App ===${NC}"
 
 # Check if source DMG exists
 if [ ! -f "$SOURCE_DMG" ]; then
@@ -37,7 +39,20 @@ echo -e "${YELLOW}Step 2: Mounting source DMG...${NC}"
 hdiutil attach "$SOURCE_DMG" -readonly -mountpoint "$TEMP_DIR/mount"
 
 echo -e "${YELLOW}Step 3: Copying app to workspace...${NC}"
-cp -R "$TEMP_DIR/mount/$APP_NAME" "$TEMP_DIR/"
+if [ -d "$TEMP_DIR/mount/$APP_NAME" ]; then
+    cp -R "$TEMP_DIR/mount/$APP_NAME" "$TEMP_DIR/"
+else
+    # Some DMGs place app at root with different casing – detect automatically
+    FOUND_APP=$(find "$TEMP_DIR/mount" -maxdepth 1 -name "*.app" -type d | head -n1)
+    if [ -n "$FOUND_APP" ]; then
+        APP_NAME="$(basename "$FOUND_APP")"
+        cp -R "$FOUND_APP" "$TEMP_DIR/"
+    else
+        echo -e "${RED}Could not locate .app inside mounted DMG${NC}"
+        hdiutil detach "$TEMP_DIR/mount" || true
+        exit 1
+    fi
+fi
 
 echo -e "${YELLOW}Step 4: Unmounting source DMG...${NC}"
 hdiutil detach "$TEMP_DIR/mount"
@@ -73,7 +88,7 @@ done
 echo -e "${YELLOW}Step 8: Signing specific executables...${NC}"
 EXECUTABLES=(
     "$TEMP_DIR/$APP_NAME/Contents/Resources/app/bin/codium-tunnel"
-    "$TEMP_DIR/$APP_NAME/Contents/Resources/app/bin/fabrixaicode-tunnel"
+    "$TEMP_DIR/$APP_NAME/Contents/Resources/app/bin/fabcode-tunnel"
     "$TEMP_DIR/$APP_NAME/Contents/Resources/app/node_modules/@vscode/ripgrep/bin/rg"
     "$TEMP_DIR/$APP_NAME/Contents/Resources/app/node_modules/node-pty/build/Release/spawn-helper"
     "$TEMP_DIR/$APP_NAME/Contents/Frameworks/Electron Framework.framework/Versions/A/Helpers/chrome_crashpad_handler"
@@ -124,10 +139,10 @@ cp -R "$TEMP_DIR/$APP_NAME" "$TEMP_DIR/dmg_contents/"
 ln -s /Applications "$TEMP_DIR/dmg_contents/Applications"
 
 rm -f "$OUTPUT_DMG"
-hdiutil create -volname "FabrixAICode" -srcfolder "$TEMP_DIR/dmg_contents" -ov -format UDZO "$OUTPUT_DMG"
+hdiutil create -volname "FabCode" -srcfolder "$TEMP_DIR/dmg_contents" -ov -format UDZO "$OUTPUT_DMG"
 
 echo -e "${YELLOW}Step 14: Submitting for notarization...${NC}"
-ZIP_PATH="/tmp/FabrixAICode-Signed.zip"
+ZIP_PATH="/tmp/FabCode-Signed.zip"
 ditto -c -k --keepParent "$OUTPUT_DMG" "$ZIP_PATH"
 
 echo "Submitting to Apple for notarization..."
@@ -152,7 +167,7 @@ if [ -n "$SUBMISSION_ID" ]; then
         
         echo -e "${GREEN}🎉 SUCCESS! App is Apple Certified!${NC}"
         echo ""
-        echo "Your Apple-certified FabrixAICode is ready:"
+        echo "Your Apple-certified FabCode is ready:"
         echo "File: $OUTPUT_DMG"
         echo ""
         echo "Users can now download and run without any security warnings!"
@@ -160,7 +175,7 @@ if [ -n "$SUBMISSION_ID" ]; then
         # Update distribution folder
         echo -e "${YELLOW}Step 18: Updating distribution folder...${NC}"
         DIST_FOLDER="$HOME/Downloads/fabrixai-website"
-        cp "$OUTPUT_DMG" "$DIST_FOLDER/FabrixAICode.dmg"
+        cp "$OUTPUT_DMG" "$DIST_FOLDER/FabCode.dmg" 2>/dev/null || true
         
         # Update HTML with new checksum
         NEW_CHECKSUM=$(shasum -a 256 "$OUTPUT_DMG" | cut -d' ' -f1)

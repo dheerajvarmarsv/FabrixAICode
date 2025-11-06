@@ -36,7 +36,7 @@ To produce a drag-and-drop DMG containing the app and an Applications link:
 ./scripts/package_macos_app.sh
 ```
 
-This generates a DMG like `dist/macos/FabrixAICode-<version>-arm64.dmg`. Open it and drag the app into Applications to install.
+This generates a DMG like `dist/macos/FabCode-<version>-arm64.dmg`. Open it and drag the app into Applications to install.
 
 Optional code signing and notarization for production builds:
 
@@ -77,7 +77,7 @@ VSCODE_ARCH=universal node vscode/build/darwin/create-universal-app.js "$(pwd)"
 popd
 
 # 3) Package the resulting app into a DMG
-APP_PATH="vscodium/VSCode-darwin-universal/FabrixAICode.app"
+APP_PATH="vscodium/VSCode-darwin-universal/FabCode.app"
 if [[ -d "$APP_PATH" ]]; then
   ./scripts/package_macos_app.sh
 fi
@@ -93,8 +93,8 @@ Build and package on Windows using Git Bash:
 ```
 
 Outputs are copied to `dist/windows/` as:
-- `FabrixAICode-Setup-<arch>-<version>.exe` (System)
-- `FabrixAICode-UserSetup-<arch>-<version>.exe` (User)
+- `FabCode-Setup-<arch>-<version>.exe` (System)
+- `FabCode-UserSetup-<arch>-<version>.exe` (User)
 
 Options:
 - `--arch x64|arm64` to override detected architecture
@@ -111,10 +111,10 @@ Build and package on Linux:
 ```
 
 Outputs are copied to `dist/linux/` with names like:
-- `FabrixAICode-linux-<arch>-<version>.deb`
-- `FabrixAICode-linux-<arch>-<version>.rpm`
-- `FabrixAICode-linux-<arch>-<version>.AppImage` (x64 only, upstream limitation)
-- `FabrixAICode-linux-<arch>-<version>.tar.gz`
+- `FabCode-linux-<arch>-<version>.deb`
+- `FabCode-linux-<arch>-<version>.rpm`
+- `FabCode-linux-<arch>-<version>.AppImage` (x64 only, upstream limitation)
+- `FabCode-linux-<arch>-<version>.tar.gz`
 
 Options:
 - `--arch x64|arm64` to override detected architecture

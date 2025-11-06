@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# FabrixAICode Deep Signing Script - Signs ALL binaries
+# FabCode Deep Signing Script - Signs ALL binaries
 # This fixes the notarization issues by signing every executable component
 
 set -e  # Exit on any error
 
 # Configuration - UPDATED WITH YOUR DETAILS
-APP_PATH="vscodium/VSCode-darwin-arm64/FabrixAICode.app"
+APP_PATH="vscodium/VSCode-darwin-arm64/FabCode.app"
 IDENTITY="Developer ID Application: Sai Venkatapathi Dheeraj Varma Rudraraju (DF8C8783C2)"
 APPLE_ID="dhesha.developments@gmail.com"
 TEAM_ID="DF8C8783C2"
@@ -19,7 +19,7 @@ YELLOW='\033[0;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-echo -e "${GREEN}=== FabrixAICode Deep Signing and Notarization ===${NC}"
+echo -e "${GREEN}=== FabCode Deep Signing and Notarization ===${NC}"
 
 # Check if app exists
 if [ ! -d "$APP_PATH" ]; then
@@ -174,7 +174,7 @@ echo -e "${GREEN}✅ Signature verified${NC}"
 echo -e "${YELLOW}Step 11: Preparing for notarization...${NC}"
 
 # Create zip for notarization
-ZIP_PATH="/tmp/FabrixAICode_v2.zip"
+ZIP_PATH="/tmp/FabCode_v2.zip"
 ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
 
 echo -e "${GREEN}✅ Zip created: $ZIP_PATH${NC}"
