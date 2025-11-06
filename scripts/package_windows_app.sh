@@ -99,6 +99,10 @@ export APP_NAME="${APP_NAME:-FabCode}"
 export BINARY_NAME="${BINARY_NAME:-fabcode}"
 export ORG_NAME="${ORG_NAME:-FabCode}"
 
+# Derived branding variables
+export APP_NAME_LC="$(echo "${APP_NAME}" | awk '{print tolower($0)}')"
+export TUNNEL_APP_NAME="${TUNNEL_APP_NAME:-${BINARY_NAME}-tunnel}"
+
 # Determine arch
 UNAME_ARCH="$(uname -m 2>/dev/null || echo x86_64)"
 case "${ARCH_OVERRIDE:-$UNAME_ARCH}" in
@@ -245,11 +249,12 @@ export VSCODE_ARCH="$VSC_ARCH"
 export VSCODE_QUALITY="stable"
 export CI_BUILD="no"
 
-# Package installers without rebuilding
-echo "Generating System and User installers..."
+# Package installers without rebuilding (skip MSI generation)
+echo "Generating User installer (skipping MSI as WiX not required)..."
 pushd "$VSCODIUM_DIR" >/dev/null
-# Use -s to skip source download, -o to skip build, -p to generate packages
-./dev/build.sh -sop
+# Use -s to skip source download, -o to skip build
+# Don't use -p flag to avoid MSI generation which requires WiX toolset
+./dev/build.sh -so
 popd >/dev/null
 echo ""
 
@@ -262,7 +267,9 @@ DIST_DIR="$ROOT_DIR/dist/windows"
 mkdir -p "$DIST_DIR"
 
 # Read release version from build env for nice names
-RELEASE_VERSION="$(sed -n "s/^RELEASE_VERSION=\"\(.*\)\"/\1/p" "$VSCODIUM_DIR/dev/build.env" 2>/dev/null | head -n1)"
+if [[ -f "$VSCODIUM_DIR/dev/build.env" ]]; then
+  RELEASE_VERSION="$(sed -n "s/^RELEASE_VERSION=\"\(.*\)\"/\1/p" "$VSCODIUM_DIR/dev/build.env" 2>/dev/null | head -n1)"
+fi
 [[ -n "$RELEASE_VERSION" ]] || RELEASE_VERSION="latest"
 
 # Get current timestamp for unique builds

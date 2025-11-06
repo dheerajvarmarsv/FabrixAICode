@@ -14,15 +14,44 @@ if [[ ! -f "$PNG_SRC" ]]; then
   exit 1
 fi
 
-# Check if we have ImageMagick (for convert) or need to use Windows tools
+# Helper function to convert Unix path to Windows path for native Windows tools
+win_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    # Fallback for MINGW/Git Bash: convert /c/path to C:/path
+    echo "$1" | sed -e 's|^/\([a-z]\)/|\U\1:/|'
+  fi
+}
+
+# Detect ImageMagick and which command to use
+MAGICK_CMD=""
 if command -v magick >/dev/null 2>&1; then
-  # ImageMagick 7+ on Windows (magick command)
-  echo "Using ImageMagick to create Windows icon..."
-  magick "$PNG_SRC" -define icon:auto-resize=256,128,64,48,32,16 "$ICO_DST"
-elif command -v convert >/dev/null 2>&1; then
-  # Older ImageMagick (convert command)
-  echo "Using ImageMagick convert to create Windows icon..."
-  convert "$PNG_SRC" -define icon:auto-resize=256,128,64,48,32,16 "$ICO_DST"
+  # Test if it's actually ImageMagick by checking version
+  if magick -version 2>&1 | grep -q "ImageMagick"; then
+    MAGICK_CMD="magick"
+    echo "Using ImageMagick 7+ (magick command)..."
+  fi
+fi
+
+# If magick not found, check for convert (but verify it's ImageMagick, not Windows convert.exe)
+if [[ -z "$MAGICK_CMD" ]] && command -v convert >/dev/null 2>&1; then
+  if convert -version 2>&1 | grep -q "ImageMagick"; then
+    MAGICK_CMD="convert"
+    echo "Using ImageMagick (convert command)..."
+  fi
+fi
+
+# Generate icon file
+if [[ -n "$MAGICK_CMD" ]]; then
+  PNG_SRC_WIN="$(win_path "$PNG_SRC")"
+  ICO_DST_WIN="$(win_path "$ICO_DST")"
+  
+  if [[ "$MAGICK_CMD" == "magick" ]]; then
+    magick "$PNG_SRC_WIN" -define icon:auto-resize=256,128,64,48,32,16 "$ICO_DST_WIN"
+  else
+    convert "$PNG_SRC_WIN" -define icon:auto-resize=256,128,64,48,32,16 "$ICO_DST_WIN"
+  fi
 else
   # Fallback: just copy the existing fabrixaiapp.ico if available
   if [[ -f "$ROOT_DIR/icons/fabrixaiapp.ico" ]]; then
@@ -31,6 +60,9 @@ else
   else
     echo "ERROR: ImageMagick not found and no fallback icon available." >&2
     echo "Please install ImageMagick: https://imagemagick.org/script/download.php#windows" >&2
+    echo "" >&2
+    echo "Download from: https://imagemagick.org/script/download.php#windows" >&2
+    echo "Make sure to check 'Add to PATH' during installation." >&2
     exit 1
   fi
 fi
@@ -45,20 +77,22 @@ else
   echo "Warning: icons/fabcoder.svg not found; welcome icon unchanged" >&2
 fi
 
-# Update installer bitmaps for Inno Setup (if running on Windows with ImageMagick)
-if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
+# Update installer bitmaps for Inno Setup (if we have ImageMagick)
+if [[ -n "$MAGICK_CMD" ]]; then
   INNO_DIR="$ROOT_DIR/vscodium/src/stable/resources/win32"
+  PNG_SRC_WIN="$(win_path "$PNG_SRC")"
   
   # Create big installer bitmap (164x314 pixels, multiple DPI scales)
   for scale in 100 125 150 175 200 225 250; do
     width=$((164 * scale / 100))
     height=$((314 * scale / 100))
     bmp_file="$INNO_DIR/inno-big-${scale}.bmp"
+    bmp_file_win="$(win_path "$bmp_file")"
     
-    if command -v magick >/dev/null 2>&1; then
-      magick "$PNG_SRC" -resize "${width}x${height}!" -define bmp:format=bmp3 "$bmp_file" 2>/dev/null || true
-    elif command -v convert >/dev/null 2>&1; then
-      convert "$PNG_SRC" -resize "${width}x${height}!" -define bmp:format=bmp3 "$bmp_file" 2>/dev/null || true
+    if [[ "$MAGICK_CMD" == "magick" ]]; then
+      magick "$PNG_SRC_WIN" -resize "${width}x${height}!" -define bmp:format=bmp3 "$bmp_file_win" 2>/dev/null || true
+    else
+      convert "$PNG_SRC_WIN" -resize "${width}x${height}!" -define bmp:format=bmp3 "$bmp_file_win" 2>/dev/null || true
     fi
   done
   
@@ -66,11 +100,12 @@ if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
   for scale in 100 125 150 175 200 225 250; do
     size=$((55 * scale / 100))
     bmp_file="$INNO_DIR/inno-small-${scale}.bmp"
+    bmp_file_win="$(win_path "$bmp_file")"
     
-    if command -v magick >/dev/null 2>&1; then
-      magick "$PNG_SRC" -resize "${size}x${size}!" -define bmp:format=bmp3 "$bmp_file" 2>/dev/null || true
-    elif command -v convert >/dev/null 2>&1; then
-      convert "$PNG_SRC" -resize "${size}x${size}!" -define bmp:format=bmp3 "$bmp_file" 2>/dev/null || true
+    if [[ "$MAGICK_CMD" == "magick" ]]; then
+      magick "$PNG_SRC_WIN" -resize "${size}x${size}!" -define bmp:format=bmp3 "$bmp_file_win" 2>/dev/null || true
+    else
+      convert "$PNG_SRC_WIN" -resize "${size}x${size}!" -define bmp:format=bmp3 "$bmp_file_win" 2>/dev/null || true
     fi
   done
   

@@ -37,6 +37,10 @@ export APP_NAME="${APP_NAME:-FabCode}"
 export BINARY_NAME="${BINARY_NAME:-fabcode}"
 export ORG_NAME="${ORG_NAME:-FabCode}"
 
+# Derived branding variables (must be set before build)
+export APP_NAME_LC="$(echo "${APP_NAME}" | awk '{print tolower($0)}')"
+export TUNNEL_APP_NAME="${TUNNEL_APP_NAME:-${BINARY_NAME}-tunnel}"
+
 # Custom identifiers (change these to your own if you have them)
 export ASSETS_REPOSITORY="${ASSETS_REPOSITORY:-FabrixAI/fabcode}"
 export GH_REPO_PATH="${GH_REPO_PATH:-FabrixAI/fabcode}"
@@ -58,12 +62,9 @@ case "${ARCH_OVERRIDE:-$UNAME_ARCH}" in
   *) echo "Unsupported/unknown Windows arch: ${ARCH_OVERRIDE:-$UNAME_ARCH}" >&2; exit 1 ;;
 esac
 
-# Release version – reuse VS Code's version in the checked-out source
-if [[ -f "vscodium/vscode/product.json" ]]; then
-  export RELEASE_VERSION="$(node -p "require('./vscodium/vscode/product.json').version" 2>/dev/null || echo "1.0.0")"
-else
-  export RELEASE_VERSION="1.0.0"
-fi
+# Release version – let VSCodium scripts determine it from upstream
+# Don't set RELEASE_VERSION here; it will be determined by version.sh and get_repo.sh
+unset RELEASE_VERSION
 
 echo "========================================="
 echo "FabCode Windows Build Configuration"
@@ -72,7 +73,6 @@ echo "Brand: $APP_NAME ($BINARY_NAME)"
 echo "Organization: $ORG_NAME"
 echo "Repository: $GH_REPO_PATH"
 echo "Architecture: $VSCODE_ARCH"
-echo "Release: $RELEASE_VERSION"
 echo "OS: $OS_NAME"
 echo "========================================="
 
