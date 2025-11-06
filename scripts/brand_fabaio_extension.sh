@@ -169,11 +169,11 @@ fi
 echo "✓ Updating all localization files..."
 for locale_file in src/package.nls.*.json; do
   if [[ -f "$locale_file" && "$locale_file" != "src/package.nls.json" ]]; then
-    # Replace "Roo Code" with "Fabaio" in all locale files
-    sed -i.bak 's/"Roo Code"/"Fabaio"/g' "$locale_file" || true
-    sed -i.bak 's/"Roo-Code"/"Fabaio"/g' "$locale_file" || true
-    sed -i.bak 's/"RooCode"/"Fabaio"/g' "$locale_file" || true
-    rm -f "${locale_file}.bak"
+    # Replace "Roo Code" with "Fabaio" in all locale files (combined sed to avoid file locks)
+    sed -i.bak -e 's/"Roo Code"/"Fabaio"/g' -e 's/"Roo-Code"/"Fabaio"/g' -e 's/"RooCode"/"Fabaio"/g' "$locale_file" 2>/dev/null || true
+    # Remove backup file if exists (ignore errors if locked)
+    sleep 0.1  # Brief pause to ensure file handle released
+    rm -f "${locale_file}.bak" 2>/dev/null || true
   fi
 done
 
